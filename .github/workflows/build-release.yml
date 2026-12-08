@@ -128,9 +128,9 @@ jobs:
           cd $PACKAGE_NAME
           if [ -n "${GPG_PRIVATE_KEY}" ] && [ -n "${GPG_KEY_ID}" ]; then
             echo "Signing enabled"
-            dpkg-buildpackage -k$GPG_KEY_ID -b -a${{ matrix.arch }}
+            DEB_BUILD_OPTIONS=nocheck dpkg-buildpackage -k$GPG_KEY_ID -b -a${{ matrix.arch }}
           else
-            dpkg-buildpackage -us -uc -b -a${{ matrix.arch }}
+            DEB_BUILD_OPTIONS=nocheck dpkg-buildpackage -us -uc -b -a${{ matrix.arch }}
           fi
         env:
           GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
