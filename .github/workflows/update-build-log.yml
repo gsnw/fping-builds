@@ -27,12 +27,23 @@ jobs:
           echo "TAG=$TAG" >> $GITHUB_OUTPUT
           echo "SHA=$SHA" >> $GITHUB_OUTPUT
 
+      - name: Create tag branch
+        id: branch
+        run: |
+          TAG="${{ steps.fping.outputs.TAG }}"
+          BRANCH="build/$TAG"
+          git checkout -B "$BRANCH"
+          echo "BRANCH=$BRANCH" >> $GITHUB_OUTPUT
+
       - name: Update build-log.md
         id: update
         run: |
           TAG="${{ steps.fping.outputs.TAG }}"
           SHA="${{ steps.fping.outputs.SHA }}"
           DATE=$(date -u +"%Y-%m-%d")
+          BRANCH="${{ steps.branch.outputs.BRANCH }}"
+
+          git checkout -B "$BRANCH"
 
           if [ ! -f build-log.md ]; then
             echo "| Date | Tag | Commit |" > build-log.md
@@ -55,4 +66,4 @@ jobs:
           git config user.email "github-actions@github.com"
           git add build-log.md
           git commit -m "Add fping build entry for ${{ steps.fping.outputs.TAG }}"
-          git push
+          git push -u origin "${{ steps.branch.outputs.BRANCH }}"
