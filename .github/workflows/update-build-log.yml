@@ -1,6 +1,7 @@
 name: Update Build Log
 on:
   workflow_dispatch:
+
 jobs:
   update-build-log:
     runs-on: ubuntu-24.04
@@ -9,6 +10,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
     
       - name: Checkout fping Repository
         uses: actions/checkout@v6
@@ -27,13 +30,45 @@ jobs:
           echo "TAG=$TAG" >> $GITHUB_OUTPUT
           echo "SHA=$SHA" >> $GITHUB_OUTPUT
 
-      - name: Create tag branch
+      - name: Resolve target branch
         id: branch
         run: |
+          CURRENT_REF="${{ github.ref_name }}"
           TAG="${{ steps.fping.outputs.TAG }}"
-          BRANCH="build/$TAG"
-          git checkout -B "$BRANCH"
-          echo "BRANCH=$BRANCH" >> $GITHUB_OUTPUT
+
+          if [ "${{ github.ref_type }}" = "branch" ] && [ "$CURRENT_REF" != "main" ] && [ "$CURRENT_REF" != "master" ]; then
+            TARGET_BRANCH="$CURRENT_REF"
+            CREATE_NEW="false"
+          else
+            TARGET_BRANCH="build/$TAG"
+            CREATE_NEW="true"
+          fi
+
+          echo "BRANCH=$TARGET_BRANCH" >> "$GITHUB_OUTPUT"
+          echo "CREATE_NEW=$CREATE_NEW" >> "$GITHUB_OUTPUT"
+
+      - name: Switch to or create target branch
+        run: |
+          BRANCH="${{ steps.branch.outputs.BRANCH }}"
+          CREATE_NEW="${{ steps.branch.outputs.CREATE_NEW }}"
+
+          git fetch origin --prune
+
+          if [ "$CREATE_NEW" = "false" ]; then
+            if git show-ref --verify --quiet "refs/heads/$BRANCH"; then
+              git checkout "$BRANCH"
+            elif git show-ref --verify --quiet "refs/remotes/origin/$BRANCH"; then
+              git checkout -b "$BRANCH" --track "origin/$BRANCH"
+            else
+              git checkout -B "$BRANCH"
+            fi
+          else
+            if git show-ref --verify --quiet "refs/remotes/origin/$BRANCH"; then
+              git checkout -b "$BRANCH" --track "origin/$BRANCH"
+            else
+              git checkout -B "$BRANCH"
+            fi
+          fi
 
       - name: Update build-log.md
         id: update
@@ -41,16 +76,13 @@ jobs:
           TAG="${{ steps.fping.outputs.TAG }}"
           SHA="${{ steps.fping.outputs.SHA }}"
           DATE=$(date -u +"%Y-%m-%d")
-          BRANCH="${{ steps.branch.outputs.BRANCH }}"
-
-          git checkout -B "$BRANCH"
 
           if [ ! -f build-log.md ]; then
             echo "| Date | Tag | Commit |" > build-log.md
             echo "|------|-----|--------|" >> build-log.md
           fi
 
-          if grep -q "| $TAG |" build-log.md; then
+          if grep -qF "| $TAG |" build-log.md; then
             echo "Entry already exists"
             echo "changed=false" >> $GITHUB_OUTPUT
             exit 0
@@ -62,8 +94,14 @@ jobs:
       - name: Commit changes
         if: steps.update.outputs.changed == 'true'
         run: |
+          BRANCH="${{ steps.branch.outputs.BRANCH }}"
           git config user.name "github-actions"
           git config user.email "github-actions@github.com"
           git add build-log.md
           git commit -m "Add fping build entry for ${{ steps.fping.outputs.TAG }}"
-          git push -u origin "${{ steps.branch.outputs.BRANCH }}"
+          
+          if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null 2>&1; then
+            git pull --rebase origin "$BRANCH"
+          fi
+
+          git push -u origin "$BRANCH"
