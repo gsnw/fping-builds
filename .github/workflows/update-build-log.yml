@@ -91,13 +91,17 @@ jobs:
           echo "| $DATE | $TAG | $SHA |" >> build-log.md
           echo "changed=true" >> $GITHUB_OUTPUT
 
+      - name: Generate debian changelog
+        run: |
+          python3 ci/generate-debian-changelog.py fping/CHANGELOG.md > debian/changelog
+
       - name: Commit changes
         if: steps.update.outputs.changed == 'true'
         run: |
           BRANCH="${{ steps.branch.outputs.BRANCH }}"
           git config user.name "github-actions"
           git config user.email "github-actions@github.com"
-          git add build-log.md
+          git add build-log.md debian/changelog
           git commit -m "Add fping build entry for ${{ steps.fping.outputs.TAG }}"
           
           if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null 2>&1; then
