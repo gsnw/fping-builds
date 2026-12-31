@@ -237,7 +237,7 @@ jobs:
           path: artifacts/*.tar.gz
 
   build-macos:
-    runs-on: macos-latest
+    runs-on: macos-26-intel
     needs: prepare
 
     steps:
@@ -273,7 +273,7 @@ jobs:
       - name: Create archive
         run: |
           cd artifacts
-          tar -czf ${PACKAGE_NAME}-${{ needs.prepare.outputs.fping_tag }}-macos-amd64.tar.gz stage
+          tar -czf ${PACKAGE_NAME}-${{ needs.prepare.outputs.fping_tag }}-macos-26-amd64.tar.gz stage
 
       - uses: actions/upload-artifact@v4
         with:
